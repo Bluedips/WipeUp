@@ -12,6 +12,18 @@
 /[Uu]ser[Ss]ettings/
 *.log
 
+# The Unity project lives inside WipeUP, one level below the repository root.
+/WipeUP/[Ll]ibrary/
+/WipeUP/[Tt]emp/
+/WipeUP/[Oo]bj/
+/WipeUP/[Bb]uild/
+/WipeUP/[Bb]uilds/
+/WipeUP/[Ll]ogs/
+/WipeUP/[Uu]ser[Ss]ettings/
+/WipeUP/[Mm]emoryCaptures/
+/WipeUP/[Rr]ecordings/
+/WipeUP/*.slnx
+
 # MemoryCaptures can get excessive in size.
 # They also could contain extremely sensitive data
 /[Mm]emoryCaptures/
