@@ -1,0 +1,1 @@
+{"status":"Valid","reason":"Signature is ok","isLegacy":false,"attestation":{"version":1,"format":"archive","integrity":"sha256-cJOuSjJbg6IUo8GMDzOIpFFKeGZmRhun5YEUW73dTuw=","packageName":"com.unity.pipeline","packageVersion":"1.1.0","publishingChannel":"unity","entitlementKeys":[],"artifactType":"upmPackage"}}
