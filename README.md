@@ -43,3 +43,11 @@ Windows 빌드가 게시되면 [GitHub Releases](https://github.com/Bluedips/Wip
 
 - Unity **6000.6.12f1**에서 저장소 안의 `WipeUP` 폴더를 프로젝트로 엽니다.
 - `Assets/Scenes/WindowPrototype.unity` 씬을 열고 **Play**를 누릅니다.
+
+## AI 사용 고지
+
+개발 과정에서 OpenAI Codex를 사용해 Unity C# 코드와 셰이더 작성, 절차적 재질·효과음 구현, 오류 수정, README 작성에 도움을 받았습니다. 게임 플레이 중에는 생성형 AI를 호출하지 않습니다.
+
+### AI Use Disclosure
+
+OpenAI Codex assisted with writing Unity C# code and shaders, implementing procedural materials and sound effects, fixing bugs, and writing this README. The game does not call generative AI during gameplay.
