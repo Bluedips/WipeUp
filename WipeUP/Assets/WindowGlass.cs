@@ -8,7 +8,7 @@ namespace WipeUp
     {
         private const int Width = 256;
         private const int Height = 192;
-        internal static readonly Vector2 TexelSpan = new Vector2(1f / (Width - 1), 1f / (Height - 1));
+        private static readonly Vector2 TexelSpan = new Vector2(1f / (Width - 1), 1f / (Height - 1));
         private const int CompletePercent = 95;
         private static readonly int SparkleEnabledId = Shader.PropertyToID("_SparkleEnabled");
         private static readonly int SparkleOffsetId = Shader.PropertyToID("_SparkleOffset");
@@ -90,22 +90,23 @@ namespace WipeUp
             }
         }
 
-        public void ApplyStroke(Vector2 fromUv, Vector2 toUv, CleaningTool tool, Vector2 radius, float angle)
+        public void ApplyStroke(Vector2 fromUv, Vector2 toUv, CleaningTool tool, Vector2 radiusMeters, float angle, Vector2 paneSize)
         {
             Vector2 dimensions = new Vector2(Width - 1, Height - 1);
             Vector2 from = Vector2.Scale(fromUv, dimensions);
             Vector2 to = Vector2.Scale(toUv, dimensions);
-            // Measure the swept stroke in units of the rotated tool's two brush radii.
+            // Convert texture steps to physical distance before measuring the rotated brush.
+            Vector2 metersPerTexel = Vector2.Scale(paneSize, TexelSpan);
             float radians = angle * Mathf.Deg2Rad;
             float cos = Mathf.Cos(radians);
             float sin = Mathf.Sin(radians);
-            Vector2 axisX = new Vector2(cos, sin) / radius.x;
-            Vector2 axisY = new Vector2(-sin, cos) / radius.y;
+            Vector2 axisX = Vector2.Scale(new Vector2(cos, sin), metersPerTexel) / radiusMeters.x;
+            Vector2 axisY = Vector2.Scale(new Vector2(-sin, cos), metersPerTexel) / radiusMeters.y;
             Vector2 delta = to - from;
             Vector2 stroke = new Vector2(Vector2.Dot(delta, axisX), Vector2.Dot(delta, axisY));
             float lengthSquared = stroke.sqrMagnitude;
-            float extentX = new Vector2(cos * radius.x, sin * radius.y).magnitude;
-            float extentY = new Vector2(sin * radius.x, cos * radius.y).magnitude;
+            float extentX = new Vector2(cos * radiusMeters.x, sin * radiusMeters.y).magnitude / metersPerTexel.x;
+            float extentY = new Vector2(sin * radiusMeters.x, cos * radiusMeters.y).magnitude / metersPerTexel.y;
             int minX = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(from.x, to.x) - extentX));
             int maxX = Mathf.Min(Width - 1, Mathf.CeilToInt(Mathf.Max(from.x, to.x) + extentX));
             int minY = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(from.y, to.y) - extentY));

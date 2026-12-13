@@ -90,16 +90,16 @@ namespace WipeUp
             Quaternion frame = (pane != null ? pane.rotation : eyes.transform.rotation)
                 * Quaternion.AngleAxis(ToolAngle, Vector3.forward);
 
-            Vector2 radius = Vector2.Scale(EquippedGear(tool).Radius, WindowGlass.TexelSpan);
-            Vector3 right = frame * Vector3.right * (radius.x * (pane != null ? pane.lossyScale.x : PaneWidth));
-            Vector3 up = frame * Vector3.up * (radius.y * (pane != null ? pane.lossyScale.y : PaneHeight));
+            Vector2 radius = EquippedGear(tool).RadiusMeters;
+            Vector3 right = frame * Vector3.right * radius.x;
+            Vector3 up = frame * Vector3.up * radius.y;
 
             Transform model = tools[tool];
             var outlets = sprayMuzzles[tool, tier];
             Vector3 leftNozzle = model.TransformPoint(outlets.left);
             Vector3 rightNozzle = model.TransformPoint(outlets.right);
 
-            float perSecond = (foam ? 132f : 168f) + tier * 16f;
+            float perSecond = (foam ? 132f : 168f) * (1f + .17f * tier + .10f * tier * tier);
             if (!sprayActive)
             {
                 sprayActive = true;

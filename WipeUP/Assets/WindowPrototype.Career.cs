@@ -7,7 +7,7 @@ namespace WipeUp
     public sealed partial class WindowPrototype
     {
         private enum CareerPanel { None, Phone, Upgrades, Settlement }
-        private enum Site { Abandoned, House, Tower }
+        private enum Site { Abandoned, House, MidRise, HighRise }
 
         private sealed class Job
         {
@@ -48,12 +48,14 @@ namespace WipeUp
         {
             new Job(Site.Abandoned, "Abandoned house", "Five ground-level windows on an empty property.", 0, 140, 18, 2),
             new Job(Site.House, "Riverside residence", "Five windows around an occupied house.", 2, 230, 30, 3),
-            new Job(Site.Tower, "Skyline Offices", "Nine windows across three levels. Work from a lift.", 5, 560, 55, 5)
+            new Job(Site.MidRise, "Skyline Offices | Mid-rise", "Nine framed windows across three levels.", 5, 560, 55, 5),
+            new Job(Site.HighRise, "Meridian Tower | High-rise", "96 frameless glass panels across four facades.", 10, 4600, 65, 12)
         };
 
         private CareerProgress progress;
         private CareerPanel panel;
         private Job activeJob;
+        private Vector2 jobListScroll;
         private Shader careerShader;
         private Transform world;
         private Transform lift;
@@ -86,6 +88,7 @@ namespace WipeUp
         private void EnterWorkshop()
         {
             activeJob = null;
+            jobListScroll = Vector2.zero;
             ReplaceWorld("Workshop");
             BuildWorkshop();
             LightLocation(workshop: true);
@@ -100,9 +103,14 @@ namespace WipeUp
             activeJob = job;
             ReplaceWorld(job.Name);
             LightLocation(workshop: false);
-            if (job.Site == Site.Tower)
+            if (job.Site == Site.HighRise)
             {
-                BuildTower();
+                BuildHighRise();
+                SpawnAt(HighRiseLiftPosition(.02f));
+            }
+            else if (job.Site == Site.MidRise)
+            {
+                BuildMidRise();
                 SpawnAt(new Vector3(-2, LiftMinHeight, 1.38f));
             }
             else
@@ -134,6 +142,9 @@ namespace WipeUp
 
             computer = null;
             lift = null;
+            highRiseFace = 0;
+            onHighRiseRoof = false;
+            highRiseOffset = 0;
             aimedWindow = null;
             ClearStroke();
             tools[(int)selectedTool].gameObject.SetActive(false);
@@ -182,7 +193,7 @@ namespace WipeUp
             Box(world, "Locker stripe", new Vector3(2.65f, 1.52f, 2.225f), new Vector3(.8f, .07f, .02f), screen);
         }
 
-        private void BuildTower()
+        private void BuildMidRise()
         {
             Material masonry = SurfaceMaterial(Surface.Concrete, new Color32(115, 143, 153, 255), 2.8f);
             Material pavement = SurfaceMaterial(Surface.Concrete, new Color32(145, 143, 137, 255), 3.7f);
@@ -211,6 +222,11 @@ namespace WipeUp
                     new Vector3(4.6f, height, 6), building);
             }
 
+            BuildLift(deck, steel);
+        }
+
+        private void BuildLift(Material deck, Material steel)
+        {
             lift = new GameObject("Suspended work platform").transform;
             lift.SetParent(world, false);
             Box(lift, "Platform deck", new Vector3(0, -.09f, 0), new Vector3(2.6f, .18f, 1.45f), deck);
@@ -228,10 +244,16 @@ namespace WipeUp
         private void MovePlayer(float sideways, float forward)
         {
             Vector3 input = Vector3.ClampMagnitude(new Vector3(sideways, 0, forward), 1);
-            if (lift == null)
+            if (lift == null || onHighRiseRoof)
             {
                 Vector3 velocity = player.transform.TransformDirection(input) * WalkSpeed + Vector3.down * 3f;
                 player.Move(velocity * Time.deltaTime);
+                return;
+            }
+
+            if (activeJob?.Site == Site.HighRise)
+            {
+                MoveHighRiseLift(input);
                 return;
             }
 
@@ -264,6 +286,23 @@ namespace WipeUp
                 if (keyboard?.escapeKey.wasPressedThisFrame == true)
                     SetPanel(CareerPanel.None);
                 return true;
+            }
+
+            if (keyboard?.eKey.wasPressedThisFrame == true && activeJob?.Site == Site.HighRise)
+            {
+                if (onHighRiseRoof)
+                {
+                    int dock = NearbyRoofDock();
+                    if (dock >= 0)
+                        BoardHighRiseFacade(dock);
+                    return true;
+                }
+
+                if (AtHighRiseDock)
+                {
+                    StepOntoHighRiseRoof();
+                    return true;
+                }
             }
 
             if (keyboard?.eKey.wasPressedThisFrame == true && AtComputer())
@@ -381,13 +420,17 @@ namespace WipeUp
 
         private void DrawCareerHud()
         {
-            float top = activeJob == null ? 16 : 158;
+            float top = activeJob == null || onHighRiseRoof ? 16 : 158;
             string location = activeJob?.Name ?? "Workshop";
             GUI.Box(new Rect(16, top, 378, 59), GUIContent.none);
             GUI.Label(new Rect(28, top + 6, 350, 22), $"{location}   /   ${progress.money}   /   Reputation {progress.reputation}");
+            int dock = onHighRiseRoof ? NearbyRoofDock() : -1;
             string controls = activeJob == null
                 ? (AtComputer() ? "E  Upgrade computer    /    Tab  Find jobs" : "Tab  Find jobs    /    Look at the computer and press E")
-                : (lift == null ? "Tab  Call customer when all windows are clean" : "W/S  Lift up/down    /    A/D  Slide    /    Tab  Phone");
+                : onHighRiseRoof ? (dock >= 0 ? $"E  Board lift at facade {dock + 1}" : "Walk to a yellow lift boarding point")
+                : activeJob.Site == Site.HighRise && AtHighRiseDock ? "E  Step onto roof    /    S  Descend"
+                : activeJob.Site == Site.HighRise ? $"Facade {highRiseFace + 1}/4  |  W/S height  |  A/D slide  |  Switch at roof"
+                : lift == null ? "Tab  Call customer when all windows are clean" : "W/S  Lift up/down    /    A/D  Slide    /    Tab  Phone";
             GUI.Label(new Rect(28, top + 30, 360, 22), controls);
 
             if (activeJob == null && Cursor.lockState == CursorLockMode.Locked)
@@ -403,6 +446,7 @@ namespace WipeUp
         {
             if (activeJob == null)
             {
+                jobListScroll = GUILayout.BeginScrollView(jobListScroll);
                 foreach (Job job in Jobs)
                 {
                     bool available = progress.reputation >= job.RequiredReputation;
@@ -420,6 +464,7 @@ namespace WipeUp
 
                     GUILayout.Space(3);
                 }
+                GUILayout.EndScrollView();
 
                 return;
             }
@@ -448,8 +493,9 @@ namespace WipeUp
                 int price = UpgradePrice(level);
                 GUILayout.BeginHorizontal(GUI.skin.box);
                 GUILayout.BeginVertical();
-                GUILayout.Label($"Equipped   {current.Name}");
-                GUILayout.Label(atMax ? current.Feature : $"Next   {next.Name} · {next.Feature}");
+                GUILayout.Label($"Equipped   {current.Name}   ·   {current.RadiusMeters.x * 200f:0} cm");
+                GUILayout.Label(atMax ? "Top-tier equipment" : $"Next   {next.Name}   ·   {next.RadiusMeters.x * 200f:0} cm");
+                GUILayout.Label(atMax ? current.Feature : next.Feature);
                 GUILayout.EndVertical();
                 GUI.enabled = !atMax && progress.money >= price;
                 if (GUILayout.Button(atMax ? "Fully equipped" : $"Replace  ${price}", GUILayout.Width(110), GUILayout.Height(33)))

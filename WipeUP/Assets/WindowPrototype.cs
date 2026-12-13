@@ -175,30 +175,37 @@ namespace WipeUp
 
         private void AddWindow(Transform facade, Shader shader, Material trim, float center)
         {
-            int number = windows.Count + 1;
-            Transform frame = new GameObject($"Window {number:00}").transform;
+            Transform frame = new GameObject($"Window {windows.Count + 1:00}").transform;
             frame.SetParent(facade, false);
             frame.localPosition = new Vector3(center, PaneCenter, 0);
 
-            GameObject pane = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            pane.name = "Cleanable glass";
-            pane.transform.SetParent(frame, false);
             // Hide the cut edge of the pane behind the frame on both sides.
             const float frameOverlap = .004f;
-            pane.transform.localPosition = Vector3.forward * .008f;
-            pane.transform.localScale = new Vector3(PaneWidth + frameOverlap * 2, PaneHeight + frameOverlap * 2, 1);
-            if (!pane.TryGetComponent(out MeshCollider collider))
-                collider = pane.AddComponent<MeshCollider>();
-            collider.sharedMesh = pane.GetComponent<MeshFilter>().sharedMesh;
-            WindowGlass glass = new WindowGlass(shader, number);
-            pane.GetComponent<Renderer>().sharedMaterial = glass.Material;
-            windows.Add(collider, glass);
+            MeshCollider collider = AddCleanablePane(frame, shader, Vector3.forward * .008f,
+                new Vector2(PaneWidth + frameOverlap * 2, PaneHeight + frameOverlap * 2));
 
             // Carry the frame through the opening. The jambs meet the sill at its top face.
             AddFramePiece(frame, collider, trim, "Left jamb", new Vector3(-.715f, .04f, .085f), new Vector3(.08f, 1.1f, .34f));
             AddFramePiece(frame, collider, trim, "Right jamb", new Vector3(.715f, .04f, .085f), new Vector3(.08f, 1.1f, .34f));
             AddFramePiece(frame, collider, trim, "Header", new Vector3(0, .55f, .085f), new Vector3(1.35f, .08f, .34f));
             AddFramePiece(frame, collider, trim, "Sill", new Vector3(0, -.55f, .0675f), new Vector3(1.55f, .08f, .385f));
+        }
+
+        private MeshCollider AddCleanablePane(Transform parent, Shader shader, Vector3 position, Vector2 size)
+        {
+            int number = windows.Count + 1;
+            GameObject pane = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            pane.name = $"Cleanable glass {number:00}";
+            pane.transform.SetParent(parent, false);
+            pane.transform.localPosition = position;
+            pane.transform.localScale = new Vector3(size.x, size.y, 1);
+            if (!pane.TryGetComponent(out MeshCollider collider))
+                collider = pane.AddComponent<MeshCollider>();
+            collider.sharedMesh = pane.GetComponent<MeshFilter>().sharedMesh;
+            WindowGlass glass = new WindowGlass(shader, number);
+            pane.GetComponent<Renderer>().sharedMaterial = glass.Material;
+            windows.Add(collider, glass);
+            return collider;
         }
 
         private void AddFramePiece(Transform frame, MeshCollider pane, Material trim, string label, Vector3 position, Vector3 size)
@@ -257,7 +264,7 @@ namespace WipeUp
             Vector2 delta = mouse.delta.ReadValue() * .16f;
             yaw = Mathf.Repeat(yaw + delta.x + 180, 360) - 180;
             pitch = Mathf.Clamp(pitch - delta.y, -85, 85);
-            player.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            player.transform.localRotation = Quaternion.Euler(0, yaw + HighRiseFacing, 0);
             eyes.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
 
             if (keyboard != null)
@@ -267,7 +274,7 @@ namespace WipeUp
                 MovePlayer(sideways, forward);
             }
 
-            if (activeJob == null)
+            if (activeJob == null || onHighRiseRoof)
                 return;
 
             if (keyboard?.digit1Key.wasPressedThisFrame == true)
@@ -349,7 +356,9 @@ namespace WipeUp
 
             Vector2 uv = hit.textureCoord;
             Vector2 start = strokeWindow == aimedWindow ? previousUv : uv;
-            aimedWindow.ApplyStroke(start, uv, selectedTool, EquippedGear((int)selectedTool).Radius, ToolAngle);
+            Vector3 paneScale = hit.collider.transform.lossyScale;
+            aimedWindow.ApplyStroke(start, uv, selectedTool, EquippedGear((int)selectedTool).RadiusMeters,
+                ToolAngle, new Vector2(paneScale.x, paneScale.y));
             strokeWindow = aimedWindow;
             previousUv = uv;
         }
@@ -393,7 +402,7 @@ namespace WipeUp
         private void OnGUI()
         {
             DrawCareer();
-            if (activeJob == null || panel != CareerPanel.None)
+            if (activeJob == null || onHighRiseRoof || panel != CareerPanel.None)
                 return;
 
             int completed = 0;

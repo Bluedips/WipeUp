@@ -12,13 +12,13 @@ namespace WipeUp
         {
             public readonly string Name;
             public readonly string Feature;
-            public readonly Vector2 Radius;
+            public readonly Vector2 RadiusMeters;
 
-            public Gear(string name, string feature, float radiusX, float radiusY)
+            public Gear(string name, string feature, float radiusXMeters, float radiusYMeters)
             {
                 Name = name;
                 Feature = feature;
-                Radius = new Vector2(radiusX, radiusY);
+                RadiusMeters = new Vector2(radiusXMeters, radiusYMeters);
             }
         }
 
@@ -26,28 +26,28 @@ namespace WipeUp
         private static readonly Gear[,] GearCatalog =
         {
             {
-                new Gear("Trigger Foam Bottle", "Round spray", 27, 27),
-                new Gear("Wide-Fan Work Sprayer", "Wide fan nozzle", 41, 25),
-                new Gear("Pump-Tank Foamer", "Tank and extended spray head", 48, 31),
-                new Gear("Twin-Jet Foamer", "Dual overlapping spray jets", 59, 38)
+                new Gear("Trigger Foam Bottle", "Round spray", 0.144f, 0.145f),
+                new Gear("Wide-Fan Work Sprayer", "Wide fan nozzle", 0.240f, 0.150f),
+                new Gear("Pump-Tank Foamer", "Tank and extended spray head", 0.410f, 0.205f),
+                new Gear("Twin-Jet Foamer", "Dual overlapping spray jets", 0.680f, 0.290f)
             },
             {
-                new Gear("Hand Squeegee", "Short rubber blade", 18, 7),
-                new Gear("Wide-Channel Squeegee", "Wider aluminum channel", 29, 7),
-                new Gear("Pivot-Head Squeegee", "Wide head with reinforced grip", 37, 9),
-                new Gear("Dual-Blade Squeegee", "Two blades on an extra-wide head", 45, 12)
+                new Gear("Hand Squeegee", "Short rubber blade", 0.096f, 0.038f),
+                new Gear("Wide-Channel Squeegee", "Wider aluminum channel", 0.160f, 0.042f),
+                new Gear("Pivot-Head Squeegee", "Wide head with reinforced grip", 0.260f, 0.058f),
+                new Gear("Dual-Blade Squeegee", "Two blades on an extra-wide head", 0.430f, 0.085f)
             },
             {
-                new Gear("Polish Mister", "Round mist", 29, 29),
-                new Gear("Fan Polish Sprayer", "Flat mist nozzle", 42, 27),
-                new Gear("Pressure Polish Sprayer", "Extended head and wider mist", 50, 33),
-                new Gear("Twin-Nozzle Polisher", "Two overlapping mist nozzles", 61, 39)
+                new Gear("Polish Mister", "Round mist", 0.154f, 0.156f),
+                new Gear("Fan Polish Sprayer", "Flat mist nozzle", 0.250f, 0.155f),
+                new Gear("Pressure Polish Sprayer", "Extended head and wider mist", 0.430f, 0.219f),
+                new Gear("Twin-Nozzle Polisher", "Two overlapping mist nozzles", 0.710f, 0.310f)
             },
             {
-                new Gear("Folded Dry Cloth", "Hand-folded finishing cloth", 20, 15),
-                new Gear("Microfiber Pad", "Broad rectangular pad", 29, 18),
-                new Gear("Handled Buffing Pad", "Large pad with a raised grip", 37, 23),
-                new Gear("Twin-Pad Finisher", "Two pads on a rigid holder", 48, 27)
+                new Gear("Folded Dry Cloth", "Hand-folded finishing cloth", 0.107f, 0.081f),
+                new Gear("Microfiber Pad", "Broad rectangular pad", 0.170f, 0.108f),
+                new Gear("Handled Buffing Pad", "Large pad with a raised grip", 0.280f, 0.155f),
+                new Gear("Twin-Pad Finisher", "Two pads on a rigid holder", 0.460f, 0.225f)
             }
         };
 
@@ -87,9 +87,9 @@ namespace WipeUp
                     {
                         model.SetParent(transform, false);
                         if (tool == (int)CleaningTool.Squeegee)
-                            BuildSqueegee(model, tier, gear.Radius.x, rubber, metal, pale);
+                            BuildSqueegee(model, tier, gear.RadiusMeters.x, rubber, metal, pale);
                         else
-                            BuildFinisher(model, tier, gear.Radius, cloth, housing, metal);
+                            BuildFinisher(model, tier, gear.RadiusMeters, cloth, housing, metal);
                     }
                 }
 
@@ -143,7 +143,7 @@ namespace WipeUp
 
         private void BuildSqueegee(Transform model, int tier, float radius, Material rubber, Material metal, Material grip)
         {
-            float width = radius * .0116f;
+            float width = radius * 2f;
             Box(model, "Rubber blade", Vector3.zero, new Vector3(width, .027f, .028f), rubber);
             Box(model, "Blade channel", new Vector3(0, -.027f, -.016f),
                 new Vector3(width * .93f, .026f, .035f), tier == 0 ? grip : metal);
@@ -158,8 +158,8 @@ namespace WipeUp
 
         private void BuildFinisher(Transform model, int tier, Vector2 radius, Material cloth, Material backing, Material metal)
         {
-            float width = radius.x * .0105f;
-            float height = radius.y * .0085f;
+            float width = radius.x * 2f;
+            float height = radius.y * 2f;
             if (tier == 3)
             {
                 float padWidth = (width - .016f) / 2f;
