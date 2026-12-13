@@ -8,7 +8,7 @@
 [고층 발판에서 통유리 벽면에 거품을 뿌리는 모습](docs/screenshots/high-rise-spray.png)
 
 [왼쪽은 오염이 남고 오른쪽은 집 안이 보이는 창문](docs/screenshots/window-before-after.png)
-[작업실 컴퓨터의 장비 교체 화면](docs/screenshots/workshop-store.png)
+[작업실 컴퓨터의 장비 교체 화면](WipeUP/docs/screenshots/workshop-store.png)
 ![휴대전화의 작업 보수 영수증](docs/screenshots/phone-receipt.png)
 
 ## 플레이하기
