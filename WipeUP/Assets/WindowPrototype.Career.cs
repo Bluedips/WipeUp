@@ -318,6 +318,9 @@ namespace WipeUp
         private void SetPanel(CareerPanel next)
         {
             StopSpray(clearParticles: true);
+            StopMovementAudio();
+            if (next is CareerPanel.Phone or CareerPanel.Upgrades)
+                PlaySound(next == CareerPanel.Phone ? Sound.Phone : Sound.Click, .34f);
             panel = next;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -336,6 +339,7 @@ namespace WipeUp
             progress.money -= price;
             progress.upgrades[index] = level + 1;
             EquipPurchasedGear(index);
+            PlaySound(Sound.Buy, .40f);
             upgradeNotice = $"Equipped: {EquippedGear(index).Name}";
             SaveCareer();
         }
@@ -369,6 +373,7 @@ namespace WipeUp
             progress.money += activeJob.Payment + paidPolishedWindows * activeJob.BonusPerWindow;
             progress.reputation += activeJob.ReputationReward;
             SetPanel(CareerPanel.Settlement);
+            PlaySound(Sound.Payment, .49f);
             SaveCareer();
         }
 
@@ -383,39 +388,7 @@ namespace WipeUp
                 return;
             }
 
-            GUI.Box(new Rect(0, 0, Screen.width, Screen.height), GUIContent.none);
-            float width = Mathf.Min(510, Screen.width - 24);
-            float height = Mathf.Min(panel == CareerPanel.Upgrades ? 395 : 356, Screen.height - 24);
-            Rect bounds = new Rect((Screen.width - width) * .5f, (Screen.height - height) * .5f, width, height);
-            GUI.Box(bounds, GUIContent.none);
-            GUILayout.BeginArea(new Rect(bounds.x + 20, bounds.y + 14, bounds.width - 40, bounds.height - 25));
-            string title = panel switch
-            {
-                CareerPanel.Phone => "Phone",
-                CareerPanel.Upgrades => "Workshop computer",
-                _ => "Job complete"
-            };
-            GUILayout.Label(title, GUI.skin.box, GUILayout.Height(32));
-            GUILayout.Label($"Balance  ${progress.money}     /     Reputation  {progress.reputation}");
-            GUILayout.Space(6);
-
-            switch (panel)
-            {
-                case CareerPanel.Phone:
-                    DrawPhone();
-                    break;
-                case CareerPanel.Upgrades:
-                    DrawUpgrades();
-                    break;
-                case CareerPanel.Settlement:
-                    DrawSettlement();
-                    break;
-            }
-
-            GUILayout.FlexibleSpace();
-            if (panel != CareerPanel.Settlement && GUILayout.Button("Close", GUILayout.Height(27)))
-                SetPanel(CareerPanel.None);
-            GUILayout.EndArea();
+            DrawDevice();
         }
 
         private void DrawCareerHud()
@@ -442,82 +415,5 @@ namespace WipeUp
             }
         }
 
-        private void DrawPhone()
-        {
-            if (activeJob == null)
-            {
-                jobListScroll = GUILayout.BeginScrollView(jobListScroll);
-                foreach (Job job in Jobs)
-                {
-                    bool available = progress.reputation >= job.RequiredReputation;
-                    GUILayout.Label(available ? job.Name : $"{job.Name}  /  Unlocks at reputation {job.RequiredReputation}");
-                    if (!available)
-                        continue;
-
-                    GUILayout.Label(job.Description);
-                    if (GUILayout.Button($"Accept & travel   /   ${job.Payment} + ${job.BonusPerWindow} per polished window",
-                        GUILayout.Height(25)))
-                    {
-                        AcceptJob(job);
-                        break;
-                    }
-
-                    GUILayout.Space(3);
-                }
-                GUILayout.EndScrollView();
-
-                return;
-            }
-
-            CountJobWindows(out int clean, out int polished);
-            GUILayout.Label(activeJob.Name);
-            GUILayout.Label($"Clean windows  {clean}/{windows.Count}      Polished windows  {polished}/{windows.Count}");
-            GUILayout.Label($"Base pay  ${activeJob.Payment}      Current polish bonus  ${polished * activeJob.BonusPerWindow}");
-            bool ready = windows.Count > 0 && clean == windows.Count;
-            GUI.enabled = ready;
-            if (GUILayout.Button("Call customer & finish job", GUILayout.Height(34)))
-                CallCustomer();
-            GUI.enabled = true;
-            if (!ready)
-                GUILayout.Label("Clean every window to at least 95% before calling.");
-        }
-
-        private void DrawUpgrades()
-        {
-            for (int index = 0; index < tools.Length; index++)
-            {
-                int level = EquippedTier(index);
-                bool atMax = level == MaxUpgradeLevel;
-                Gear current = EquippedGear(index);
-                Gear next = GearCatalog[index, Mathf.Min(level + 1, MaxUpgradeLevel)];
-                int price = UpgradePrice(level);
-                GUILayout.BeginHorizontal(GUI.skin.box);
-                GUILayout.BeginVertical();
-                GUILayout.Label($"Equipped   {current.Name}   ·   {current.RadiusMeters.x * 200f:0} cm");
-                GUILayout.Label(atMax ? "Top-tier equipment" : $"Next   {next.Name}   ·   {next.RadiusMeters.x * 200f:0} cm");
-                GUILayout.Label(atMax ? current.Feature : next.Feature);
-                GUILayout.EndVertical();
-                GUI.enabled = !atMax && progress.money >= price;
-                if (GUILayout.Button(atMax ? "Fully equipped" : $"Replace  ${price}", GUILayout.Width(110), GUILayout.Height(33)))
-                    BuyUpgrade(index);
-                GUI.enabled = true;
-                GUILayout.EndHorizontal();
-            }
-
-            GUILayout.Label(upgradeNotice);
-        }
-
-        private void DrawSettlement()
-        {
-            int bonus = paidPolishedWindows * activeJob.BonusPerWindow;
-            GUILayout.Label(activeJob.Name);
-            GUILayout.Label($"Base pay                                ${activeJob.Payment}");
-            GUILayout.Label($"Polish bonus  {paidPolishedWindows}/{paidWindowCount} × ${activeJob.BonusPerWindow}                +${bonus}");
-            GUILayout.Label($"Total credited                         ${activeJob.Payment + bonus}");
-            GUILayout.Label($"Reputation                             +{activeJob.ReputationReward}");
-            GUILayout.Space(10);
-            if (GUILayout.Button("Return to workshop", GUILayout.Height(34)))
-                EnterWorkshop();
-        }
     }
 }

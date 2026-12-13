@@ -94,6 +94,7 @@ namespace WipeUp
                 return;
 
             onHighRiseRoof = true;
+            PlaySound(Sound.Dock, .34f);
             Quaternion facing = Quaternion.Euler(0, HighRiseFacing, 0);
             float insetOffset = Mathf.Clamp(highRiseOffset, -HighRiseWidth / 2 + .65f, HighRiseWidth / 2 - .65f);
             player.transform.SetLocalPositionAndRotation(HighRiseCenter + Vector3.up * (RoofHeight + .02f)
@@ -155,6 +156,7 @@ namespace WipeUp
             highRiseOffset = 0;
             Quaternion facing = Quaternion.Euler(0, HighRiseFacing, 0);
             SpawnAt(HighRiseLiftPosition(RoofHeight));
+            PlaySound(Sound.Dock, .34f);
             player.transform.localRotation = facing;
             lift.localRotation = facing;
             if (hadMouseLock)

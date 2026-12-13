@@ -90,7 +90,7 @@ namespace WipeUp
             }
         }
 
-        public void ApplyStroke(Vector2 fromUv, Vector2 toUv, CleaningTool tool, Vector2 radiusMeters, float angle, Vector2 paneSize)
+        public bool ApplyStroke(Vector2 fromUv, Vector2 toUv, CleaningTool tool, Vector2 radiusMeters, float angle, Vector2 paneSize)
         {
             Vector2 dimensions = new Vector2(Width - 1, Height - 1);
             Vector2 from = Vector2.Scale(fromUv, dimensions);
@@ -134,6 +134,7 @@ namespace WipeUp
 
             if (changed)
                 UploadGlass();
+            return changed;
         }
 
         private bool ApplyTool(int index, CleaningTool tool)

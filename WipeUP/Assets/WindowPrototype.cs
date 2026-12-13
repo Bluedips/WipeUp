@@ -32,8 +32,17 @@ namespace WipeUp
         private float yaw;
         private float pitch;
 
+#if UNITY_EDITOR
+        private int? previousEditorFrameRate;
+#endif
+
         private void Start()
         {
+#if UNITY_EDITOR
+            previousEditorFrameRate = Application.targetFrameRate;
+            Application.targetFrameRate = previousEditorFrameRate.Value > 0
+                ? Mathf.Min(previousEditorFrameRate.Value, 60) : 60;
+#endif
             Shader shader = surfaceShader != null ? surfaceShader : Shader.Find(UnlitShader);
             originalAmbientMode = RenderSettings.ambientMode;
             originalAmbientLight = RenderSettings.ambientLight;
@@ -60,6 +69,7 @@ namespace WipeUp
             UniversalAdditionalCameraData cameraData = eyes.GetUniversalAdditionalCameraData();
             cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             cameraData.antialiasingQuality = AntialiasingQuality.High;
+            BuildAudio();
             StartCareer(shader);
         }
 
@@ -245,7 +255,10 @@ namespace WipeUp
             Mouse mouse = Mouse.current;
             Keyboard keyboard = Keyboard.current;
             if (HandleCareerInput(keyboard) || mouse == null)
+            {
+                StopMovementAudio();
                 return;
+            }
 
             if (keyboard?.escapeKey.wasPressedThisFrame == true)
                 Cursor.lockState = CursorLockMode.None;
@@ -253,6 +266,7 @@ namespace WipeUp
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 StopSpray();
+                StopMovementAudio();
                 aimedWindow = null;
                 tools[(int)selectedTool].gameObject.SetActive(false);
                 ClearStroke();
@@ -271,7 +285,9 @@ namespace WipeUp
             {
                 float sideways = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
                 float forward = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
+                Vector3 before = player.transform.localPosition;
                 MovePlayer(sideways, forward);
+                UpdateWalkAudio(before);
             }
 
             if (activeJob == null || onHighRiseRoof)
@@ -296,6 +312,7 @@ namespace WipeUp
                 int tool = (int)selectedTool;
                 toolRotationSteps[tool] = (toolRotationSteps[tool] + 1) % 8;
                 strokeWindow = null;
+                PlaySound(Sound.Tool, .25f);
             }
 
             if (UsingSprayer)
@@ -314,12 +331,15 @@ namespace WipeUp
 
             tools[(int)selectedTool].gameObject.SetActive(false);
             selectedTool = tool;
+            PlaySound(Sound.Tool, .29f);
             strokeWindow = null;
             StopSpray();
         }
 
         private void UpdateCleaning(bool usingTool)
         {
+            SetSoundLoop(sprayAudio, selectedTool == CleaningTool.Foam ? Sound.Foam : Sound.Polish,
+                UsingSprayer && usingTool, .24f);
             aimedWindow = null;
             Ray ray = new Ray(eyes.transform.position, eyes.transform.forward);
             bool hasContact = TryGetWindowContact(ray, out RaycastHit hit, out float distance)
@@ -357,8 +377,10 @@ namespace WipeUp
             Vector2 uv = hit.textureCoord;
             Vector2 start = strokeWindow == aimedWindow ? previousUv : uv;
             Vector3 paneScale = hit.collider.transform.lossyScale;
-            aimedWindow.ApplyStroke(start, uv, selectedTool, EquippedGear((int)selectedTool).RadiusMeters,
+            bool wasComplete = aimedWindow.IsComplete;
+            bool changed = aimedWindow.ApplyStroke(start, uv, selectedTool, EquippedGear((int)selectedTool).RadiusMeters,
                 ToolAngle, new Vector2(paneScale.x, paneScale.y));
+            UpdateWipeAudio(changed, !wasComplete && aimedWindow.IsComplete);
             strokeWindow = aimedWindow;
             previousUv = uv;
         }
@@ -411,25 +433,16 @@ namespace WipeUp
                     completed++;
 
             bool locked = Cursor.lockState == CursorLockMode.Locked;
-            GUI.Box(new Rect(16, 16, 378, 134), GUIContent.none);
+            GUI.Box(new Rect(16, 16, 378, 111), GUIContent.none);
             GUI.Label(new Rect(28, 23, 306, 24), $"WIPE UP     {completed}/{windows.Count} windows finished");
             string status = "Look at a window";
             if (aimedWindow != null)
                 status = $"Window {aimedWindow.Number:00}  /  {aimedWindow.Percent}% clean  /  {aimedWindow.BuffedPercent}% buffed"
                     + (withinReach ? "" : "  /  Move closer");
             GUI.Label(new Rect(28, 47, 354, 24), locked ? status : "Click the Game view to start");
-            string instruction = selectedTool switch
-            {
-                CleaningTool.Foam => "spray on dirt",
-                CleaningTool.Squeegee => "wipe foam",
-                CleaningTool.Polish => "spray on clean glass",
-                _ => "wipe polish"
-            };
-            string action = $"{EquippedGear((int)selectedTool).Name} · Hold LMB to {instruction}";
-            GUI.Label(new Rect(28, 70, 354, 24), action);
-            GUI.Label(new Rect(28, 93, 354, 24), "1–4 / Wheel  Tool    |    RMB  Rotate 45°");
-
-            GUI.Label(new Rect(28, 114, 354, 20), "WASD move  |  Tab phone  |  Esc release mouse");
+            GUI.Label(new Rect(28, 70, 354, 24), "1–4 / Wheel  Tool  |  RMB  Rotate 45°");
+            GUI.Label(new Rect(28, 92, 354, 20), "WASD move  |  Tab phone  |  Esc release mouse");
+            DrawEquippedToolHud();
 
             if (locked && (UsingSprayer || !withinReach))
             {
@@ -440,11 +453,47 @@ namespace WipeUp
             }
         }
 
+        private void DrawEquippedToolHud()
+        {
+            float width = Mathf.Min(304f, Screen.width - 32f);
+            if (width < 170f)
+                return;
+
+            int equipped = (int)selectedTool;
+            Rect card = new Rect(Screen.width - width - 16, Screen.height - 117, width, 101);
+            Fill(card, new Color32(22, 30, 39, 240), 9);
+
+            for (int slot = 0; slot < tools.Length; slot++)
+            {
+                bool current = slot == equipped;
+                Rect key = new Rect(card.x + 12 + slot * 32, card.y + 10, 28, 23);
+                Fill(key, current ? new Color32(88, 193, 158, 255) : new Color32(55, 67, 80, 255), 5);
+                Text(key, (slot + 1).ToString(), 13, current ? Ink : Color.white, true, TextAnchor.MiddleCenter);
+            }
+
+            Text(new Rect(card.x + 12, card.y + 39, width - 24, 26), EquippedGear(equipped).Name, 17, Color.white, true);
+            string instruction = selectedTool switch
+            {
+                CleaningTool.Foam => "Hold LMB to spray foam",
+                CleaningTool.Squeegee => "Hold LMB to wipe foam",
+                CleaningTool.Polish => "Hold LMB to spray polish",
+                _ => "Hold LMB to buff polish"
+            };
+            Text(new Rect(card.x + 12, card.y + 68, width - 24, 22), instruction, 13,
+                new Color32(198, 216, 222, 255));
+        }
+
         private void OnDestroy()
         {
+#if UNITY_EDITOR
+            if (previousEditorFrameRate.HasValue)
+                Application.targetFrameRate = previousEditorFrameRate.Value;
+#endif
             Cursor.lockState = CursorLockMode.None;
             if (eyes != null)
                 ReleaseSurfaceResources();
+            foreach (AudioClip clip in sounds.Values)
+                Destroy(clip);
             foreach (WindowGlass window in windows.Values)
                 window.Release();
             foreach (Material material in sceneryMaterials)
